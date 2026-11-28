@@ -1,63 +1,80 @@
 #!/usr/bin/env bun
 
-import { authenticate } from "@/core/authentication";
+import { runAliasCommand } from "@/commands/alias";
+import { changeState } from "@/commands/change";
 import { showHelp } from "@/commands/help";
 import { showDevices } from "@/commands/list";
-import { showDeviceState } from "@/commands/show";
-import parseArguments from "@/utils/parseArgs";
 import { showServices } from "@/commands/services";
-import { changeState } from "@/commands/change";
+import { showDeviceState } from "@/commands/show";
+import { authenticate } from "@/core/authentication";
+import {
+  deleteAlias,
+  getConfig,
+  resolveDeviceId,
+  setAlias,
+} from "@/core/config";
 import Logger from "@/utils/logger";
-import { handleAliasArgument } from "@/core/handleAliasArgument";
-
-const [authenticated, config] = authenticate();
+import parseArguments from "@/utils/parseArgs";
 
 async function main() {
   const [values, positionals] = parseArguments(process.argv);
   const command = positionals[2];
   const argument = positionals[3];
+
+  if (values.help || !command || command === "help") {
+    return showHelp();
+  }
+
+  const [authenticated, config] = await authenticate();
+  if (!authenticated) {
+    return 1;
+  }
+
   const log = new Logger();
-  const deviceId = argument ?? values.device ?? config.aliases[values.alias];
+  const deviceId = resolveDeviceId(config, {
+    positional: argument,
+    deviceFlag: values.device,
+    aliasFlag: values.alias,
+  });
 
   switch (command) {
-    case "help":
-      showHelp();
-      break;
-
     case "list":
-      showDevices(config);
-      break;
+      return await showDevices(config);
 
     case "show":
       if (!deviceId) {
-        console.error("Device ID not provided.");
-        process.exit(1);
+        log.error("Device ID not provided.");
+        return 1;
       }
-      await showDeviceState(config, deviceId);
-      break;
+      return await showDeviceState(config, deviceId);
 
     case "change":
       if (!deviceId) {
         log.error("Device ID not provided.");
-        process.exit(1);
+        return 1;
       }
       if (!values.state) {
-        await showServices(config, deviceId);
-        process.exit(0);
+        return await showServices(config, deviceId);
       }
-      await changeState(config, deviceId, values.state);
-      break;
+      return await changeState(config, deviceId, values.state);
 
-    case "alias":
+    case "alias": {
       const entityId = values.device;
-      const alias = positionals[4];
-      handleAliasArgument(config, argument, alias, entityId);
-      break;
+      const alias = positionals[4] ?? values.alias;
+      return runAliasCommand(
+        { getConfig, setAlias, deleteAlias },
+        argument,
+        alias,
+        entityId,
+      );
+    }
 
     default:
-      showHelp();
-      break;
+      return showHelp();
   }
 }
 
-authenticated && main();
+const code = await main();
+if (code) {
+  process.exit(code);
+}

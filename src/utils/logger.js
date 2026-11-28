@@ -36,13 +36,13 @@ class Logger {
       this.text = newMessage;
     }
     const status = `${this.red}[ERROR]: ${this.reset}`;
-    console.log(this.domain + status + this.text);
+    console.error(this.domain + status + this.text);
   }
   warn(newMessage) {
     if (newMessage) {
       this.text = newMessage;
     }
-    const status = `${this.yellow}[LOG]: ${this.reset}`;
+    const status = `${this.yellow}[WARN]: ${this.reset}`;
     console.log(this.domain + status + this.text);
   }
 }

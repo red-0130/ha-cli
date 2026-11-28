@@ -1,33 +1,43 @@
 import Conf from "conf";
 
-const config = new Conf({
-  projectName: "homeassistant-cli",
-  projectSuffix: "",
-});
+export function createConfigStore(options = {}) {
+  const config = new Conf({
+    projectName: "homeassistant-cli",
+    projectSuffix: "",
+    defaults: { aliases: {} },
+    ...options,
+  });
 
-export function getConfig() {
-  return config.store;
+  return {
+    getConfig: () => config.store,
+    setToken: (token) => config.set("token", token),
+    setBaseUrl: (url) => config.set("baseUrl", url),
+    setAlias: (alias, entityId) => {
+      const aliases = config.get("aliases") ?? {};
+      config.set("aliases", { ...aliases, [alias]: entityId });
+    },
+    deleteAlias: (alias) => {
+      const aliases = { ...(config.get("aliases") ?? {}) };
+      delete aliases[alias];
+      config.set("aliases", aliases);
+    },
+    initAliases: () => config.set("aliases", {}),
+  };
 }
 
-export function setToken(token) {
-  config.set("token", token);
-}
+export const {
+  getConfig,
+  setToken,
+  setBaseUrl,
+  setAlias,
+  deleteAlias,
+  initAliases,
+} = createConfigStore();
 
-export function setBaseUrl(url) {
-  config.set("baseUrl", url);
-}
-
-export function setAlias(alias, entityId) {
-  const aliases = config.get("aliases");
-  config.set("aliases", { [alias]: entityId, ...aliases });
-}
-
-export function deleteAlias(alias) {
-  const aliases = config.get("aliases");
-  delete aliases[alias];
-  config.set("aliases", aliases);
-}
-
-export function initAliases() {
-  config.set("aliases", {});
+export function resolveDeviceId(config, { positional, deviceFlag, aliasFlag } = {}) {
+  const candidate = positional ?? deviceFlag ?? config?.aliases?.[aliasFlag];
+  if (candidate && config?.aliases?.[candidate]) {
+    return config.aliases[candidate];
+  }
+  return candidate;
 }

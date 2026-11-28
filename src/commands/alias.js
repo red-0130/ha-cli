@@ -1,36 +1,60 @@
-import { deleteAlias, setAlias } from "@/core/config";
+import {
+  deleteAlias as defaultDeleteAlias,
+  getConfig as defaultGetConfig,
+  setAlias as defaultSetAlias,
+} from "@/core/config";
+import Logger from "@/utils/logger";
 
-export function addAlias(alias, entityId) {
-  setAlias(alias, entityId);
-  return true;
-}
+const defaultStore = {
+  getConfig: defaultGetConfig,
+  setAlias: defaultSetAlias,
+  deleteAlias: defaultDeleteAlias,
+};
 
-export function removeAlias(alias) {
-  deleteAlias(alias);
-  return true;
-}
+export function runAliasCommand(
+  store = defaultStore,
+  argument,
+  alias,
+  entityId,
+) {
+  const resolvedStore = store ?? defaultStore;
+  const log = new Logger();
 
-/**
- * Get aliases from config
- *
- * @param {Object} config - Config object
- * @returns {Object} Returns alias object of `{aliasName: entityId}`
- */
-export function getAllAlias(config) {
-  return config.aliases;
-}
+  switch (argument) {
+    case "add":
+      if (!alias) {
+        log.error("No alias argument provided.");
+        return 1;
+      }
+      if (!entityId) {
+        log.error("No entity_id provided.");
+        return 1;
+      }
+      resolvedStore.setAlias(alias, entityId);
+      log.success("Alias has been added");
+      return 0;
 
-/**
- * Return an array of alias objects
- *
- * @param {Object} allAliases - Alias object
- * @returns {[{ALIAS: String, ENTITY_ID: String}]} Array of alias objects
- */
-export function showAllAliases(allAliases) {
-  const listOfAliases = [];
-  for (let alias in allAliases) {
-    listOfAliases.push({ ALIAS: alias, ENTITY_ID: allAliases[alias] });
+    case "remove":
+      if (!alias) {
+        log.error("No alias argument provided.");
+        return 1;
+      }
+      resolvedStore.deleteAlias(alias);
+      log.success("Alias has been removed.");
+      return 0;
+
+    case "show": {
+      const allAliases = resolvedStore.getConfig().aliases ?? {};
+      const aliases = Object.entries(allAliases).map(([name, entity]) => ({
+        ALIAS: name,
+        ENTITY_ID: entity,
+      }));
+      console.table(aliases);
+      return 0;
+    }
+
+    default:
+      console.log("No argument passed.");
+      return 1;
   }
-
-  return listOfAliases;
 }

@@ -1,56 +1,33 @@
-import { getApiStatus } from "@/services/getApiStatus";
+import { getApiStatus } from "@/services/haClient";
 import {
   getConfig,
   initAliases,
-  setAlias,
   setBaseUrl,
   setToken,
 } from "@/core/config";
 
-export function askForToken() {
-  return prompt("Access Token:");
+const defaultStore = { getConfig, setBaseUrl, setToken, initAliases };
+
+export async function checkServer(url, token, fetchImpl) {
+  const [hasError] = await getApiStatus({ baseUrl: url, token }, fetchImpl);
+  return !hasError;
 }
 
-function askForBaseURL() {
-  return prompt("Home Assistant Server URL:");
-}
-
-/**
- * Check status of API server
- *
- * @param {String} url - Home Assistant URL
- * @param {String} token - Access token for API
- * @returns {Boolean} Returns `true` if can connect to server
- */
-export function checkServer(url, token) {
-  const response = getApiStatus(url, token);
-  const hasError = response[0];
-  if (!hasError) {
-    return true;
-  }
-  return false;
-}
-
-/**
- * @typedef {Object} Config
- * @property {String} baseUrl - URL of the server
- * @property {String} token - Access Token to use the API
- */
-/**
- * Check API authentication
- * @returns {Promise<[Boolean, Config]>} Returns status of authentication
- */
-export function authenticate() {
-  const config = getConfig();
+export async function authenticate({
+  store = defaultStore,
+  fetchImpl = globalThis.fetch,
+  promptFn = globalThis.prompt,
+} = {}) {
+  const config = store.getConfig();
   if (!config.baseUrl || !config.token) {
-    const baseUrl = askForBaseURL();
-    const inputToken = askForToken();
-
-    setBaseUrl(baseUrl);
-    setToken(inputToken);
-    initAliases();
-    return [false, null];
+    store.setBaseUrl(await promptFn("Home Assistant Server URL:"));
+    store.setToken(await promptFn("Access Token:"));
+    if (!config.aliases) {
+      store.initAliases();
+    }
   }
 
-  return [checkServer(config.baseUrl, config.token), config];
+  const updated = store.getConfig();
+  const isValid = await checkServer(updated.baseUrl, updated.token, fetchImpl);
+  return [isValid, store.getConfig()];
 }

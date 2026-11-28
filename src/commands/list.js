@@ -1,28 +1,21 @@
-import { getDeviceList } from "@/services/getDeviceList";
+import { getDeviceList } from "@/services/haClient";
 
 /**
- * Logs a list of devices with given optional filter
+ * Logs a list of devices from Home Assistant
  *
  * @param {{baseUrl: String, token: String}} config - Config object
- * @returns {null} Logs a list of devices in the console
+ * @param {typeof fetch} [fetchImpl] - Optional fetch implementation
+ * @returns {Promise<number>} Exit code 0 on success, 1 on error
  */
-export async function showDevices(config) {
-  const [hasError, list] = await getDeviceList(config.baseUrl, config.token);
+export async function showDevices(config, fetchImpl) {
+  const [hasError, list] = await getDeviceList(config, fetchImpl);
   if (hasError) {
-    console.error(`[ERROR][LIST]: ${data.status}: ${data.message}`);
-    process.exit(1);
+    console.error(`[ERROR][LIST]: ${list.status}: ${list.message}`);
+    return 1;
   }
 
-  const allDevices = list.map((item) => {
-    return {
-      entity_id: item.entity_id,
-      state: item.state,
-      friendly_name: item.attributes.friendly_name,
-      id: item.context.id,
-    };
-  });
-
-  allDevices.forEach((device) => {
+  list.forEach((device) => {
     console.log(device.entity_id);
   });
+  return 0;
 }

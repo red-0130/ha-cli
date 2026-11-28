@@ -1,6 +1,6 @@
 export function showHelp() {
   console.log(`
-omeAssistant CLI
+HomeAssistant CLI
 
 Usage: ha command [arguments] [options]
        toggle <device_id_or_alias>
@@ -20,5 +20,5 @@ Options:
     --alias   | -a                      Define alias (only for alias command)
     --help    | -h                      Show help message
   `);
-  process.exit(0);
+  return 0;
 }
